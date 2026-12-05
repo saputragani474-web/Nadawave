@@ -1,0 +1,79 @@
+package com.nadawave.app.audio
+
+import android.media.audiofx.Visualizer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.hypot
+import kotlin.math.log10
+
+class VisualizerManager {
+
+    private var visualizer: Visualizer? = null
+
+    private val _waveform = MutableStateFlow(FloatArray(0))
+    val waveform: StateFlow<FloatArray> = _waveform.asStateFlow()
+
+    private val _fft = MutableStateFlow(FloatArray(0))
+    val fft: StateFlow<FloatArray> = _fft.asStateFlow()
+
+    fun attach(audioSessionId: Int) {
+        release()
+        if (audioSessionId == 0) return
+
+        visualizer = Visualizer(audioSessionId).apply {
+            captureSize = Visualizer.getCaptureSizeRange()[1]
+            setDataCaptureListener(
+                object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCapture(
+                        visualizer: Visualizer?,
+                        waveform: ByteArray?,
+                        samplingRate: Int
+                    ) {
+                        if (waveform == null) return
+                        _waveform.value = FloatArray(waveform.size) { i ->
+                            (waveform[i].toInt() and 0xFF) / 128f - 1f
+                        }
+                    }
+
+                    override fun onFftDataCapture(
+                        visualizer: Visualizer?,
+                        fft: ByteArray?,
+                        samplingRate: Int
+                    ) {
+                        if (fft == null) return
+                        _fft.value = computeMagnitudes(fft)
+                    }
+                },
+                Visualizer.getMaxCaptureRate() / 2,
+                true,
+                true
+            )
+            enabled = true
+        }
+    }
+
+    private fun computeMagnitudes(fft: ByteArray): FloatArray {
+        val size = fft.size / 2
+        val result = FloatArray(size)
+        for (i in 0 until size) {
+            val real = fft[i * 2].toFloat()
+            val imag = if (i * 2 + 1 < fft.size) fft[i * 2 + 1].toFloat() else 0f
+            val magnitude = hypot(real, imag)
+            val db = if (magnitude > 0f) 20f * log10(magnitude) else 0f
+            result[i] = (db / 60f).coerceIn(0f, 1f)
+        }
+        return result
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        visualizer?.enabled = enabled
+    }
+
+    fun release() {
+        visualizer?.release()
+        visualizer = null
+        _waveform.value = FloatArray(0)
+        _fft.value = FloatArray(0)
+    }
+}
