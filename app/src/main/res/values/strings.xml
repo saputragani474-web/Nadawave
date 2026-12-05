@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NadaWave</string>
+    <string name="widget_name">NadaWave Mini Control</string>
+    <string name="widget_default_title">Tidak ada lagu diputar</string>
+    <string name="widget_default_artist">Ketuk untuk membuka NadaWave</string>
+</resources>
