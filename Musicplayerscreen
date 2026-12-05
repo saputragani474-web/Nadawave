@@ -1,0 +1,208 @@
+
+package com.nadawave.app.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import coil.compose.AsyncImage
+import androidx.media3.common.Player
+import com.nadawave.app.domain.model.Song
+
+@Composable
+fun MusicPlayerScreen(
+    songs: List<Song>,
+    viewModel: PlayerViewModel
+) {
+    val state by viewModel.playbackState.collectAsState()
+
+    val currentSong = songs.find {
+        it.id == state.currentSongId
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF10111B))
+            .padding(18.dp)
+    ) {
+        Text(
+            "NadaWave",
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Your Music Experience",
+            color = Color.Gray
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            "Music Library",
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        LazyColumn(
+            modifier = Modifier.weight(1f)
+        ) {
+            itemsIndexed(songs) { index, song ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            viewModel.playSong(songs, index)
+                        }
+                        .padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(
+                        model = song.albumArtUri,
+                        contentDescription = "Album Cover",
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
+                    ) {
+                        Text(
+                            song.title,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            song.artist,
+                            color = Color.Gray,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (song.id == state.currentSongId) {
+                        Icon(
+                            Icons.Default.VolumeUp,
+                            contentDescription = "Playing",
+                            tint = Color(0xFF9B7CFF)
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = Color.DarkGray)
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = currentSong?.albumArtUri,
+                contentDescription = "Album",
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                Text(
+                    currentSong?.title ?: "Pilih Lagu",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    currentSong?.artist ?: "NadaWave",
+                    color = Color.Gray
+                )
+            }
+        }
+
+        Slider(
+            value = state.positionMs.toFloat().coerceIn(
+                0f,
+                state.durationMs.coerceAtLeast(1L).toFloat()
+            ),
+            onValueChange = {
+                viewModel.seek(it.toLong())
+            },
+            valueRange = 0f..state.durationMs
+                .coerceAtLeast(1L).toFloat()
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = viewModel::shuffle) {
+                Icon(
+                    Icons.Default.Shuffle,
+                    contentDescription = "Shuffle",
+                    tint = if (state.shuffleEnabled)
+                        Color(0xFF9B7CFF) else Color.White
+                )
+            }
+
+            IconButton(onClick = viewModel::previous) {
+                Icon(
+                    Icons.Default.SkipPrevious,
+                    contentDescription = "Previous",
+                    tint = Color.White
+                )
+            }
+
+            FilledIconButton(
+                onClick = viewModel::playPause,
+                enabled = currentSong != null
+            ) {
+                Icon(
+                    if (state.isPlaying)
+                        Icons.Default.Pause
+                    else Icons.Default.PlayArrow,
+                    contentDescription = "Play Pause"
+                )
+            }
+
+            IconButton(onClick = viewModel::next) {
+                Icon(
+                    Icons.Default.SkipNext,
+                    contentDescription = "Next",
+                    tint = Color.White
+                )
+            }
+
+            IconButton(onClick = viewModel::repeat) {
+                Icon(
+                    Icons.Default.Repeat,
+                    contentDescription = "Repeat",
+                    tint = if (state.repeatMode != Player.REPEAT_MODE_OFF)
+                        Color(0xFF9B7CFF) else Color.White
+                )
+            }
+        }
+    }
+}
